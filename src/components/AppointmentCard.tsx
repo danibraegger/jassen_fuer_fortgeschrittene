@@ -64,9 +64,6 @@ export function AppointmentCard({
   const isCreator = appointment.created_by === currentUserId;
 
   const startDate = new Date(appointment.starts_at);
-  const endDate = new Date(
-    startDate.getTime() + appointment.duration_minutes * 60_000
-  );
 
   const weekday = new Intl.DateTimeFormat("de-CH", {
     weekday: "short",
@@ -85,15 +82,11 @@ export function AppointmentCard({
     .format(startDate)
     .replace(".", "");
 
-  const timeRange = `${new Intl.DateTimeFormat("de-CH", {
+  const startTimeLabel = `${new Intl.DateTimeFormat("de-CH", {
     hour: "2-digit",
     minute: "2-digit",
     timeZone: "Europe/Zurich",
-  }).format(startDate)} – ${new Intl.DateTimeFormat("de-CH", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Europe/Zurich",
-  }).format(endDate)}`;
+  }).format(startDate)} Uhr`;
 
   async function handleAction(
     actionKey: string,
@@ -205,7 +198,7 @@ export function AppointmentCard({
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#d4cec0]">
                 <span className="font-chalk inline-flex items-center gap-1.5 tabular-nums">
                   <Clock className="h-4 w-4 text-[#f4d47c]/80" />
-                  {timeRange}
+                  {startTimeLabel}
                 </span>
                 {appointment.location && (
                   <span className="inline-flex items-center gap-1.5">
