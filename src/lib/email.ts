@@ -1,0 +1,191 @@
+import nodemailer from "nodemailer";
+import { generateIcsContent, type CalendarEventInput } from "@/lib/calendar";
+
+export interface EmailSendResult {
+  sent: boolean;
+  provider: "resend" | "smtp" | "none";
+  recipients: string[];
+  message: string;
+}
+
+function formatGermanDateTime(iso: string): string {
+  return new Intl.DateTimeFormat("de-CH", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Zurich",
+  }).format(new Date(iso));
+}
+
+export async function sendCalendarInviteEmail(
+  event: CalendarEventInput
+): Promise<EmailSendResult> {
+  const recipients = event.attendees
+    .map((a) => a.email)
+    .filter((email): email is string => Boolean(email && email.includes("@")));
+
+  if (recipients.length === 0) {
+    return {
+      sent: false,
+      provider: "none",
+      recipients: [],
+      message: "Keine gültigen E-Mail-Adressen für die Einladung gefunden.",
+    };
+  }
+
+  const icsContent = generateIcsContent(event, "REQUEST");
+  const formattedDate = formatGermanDateTime(event.startsAt);
+  const participantList = event.attendees.map((a) => a.name).join(", ");
+  const fromAddress =
+    process.env.EMAIL_FROM ||
+    process.env.SMTP_USER ||
+    "Jassen für Fortgeschrittene <onboarding@resend.dev>";
+
+  const subject = `Termin bestätigt: ${event.title} (${formattedDate})`;
+  const textBody = [
+    `Hoi zäme!`,
+    ``,
+    `Euer Coiffeur-Termin ist komplett (4/4 Zusagen) und findet statt:`,
+    ``,
+    `Termin: ${event.title}`,
+    `Wann: ${formattedDate} (${event.durationMinutes} Min.)`,
+    event.location ? `Wo: ${event.location}` : null,
+    `Dabei: ${participantList}`,
+    event.notes ? `Notiz: ${event.notes}` : null,
+    ``,
+    `Im Anhang findet ihr die Kalendereinladung (.ics) zum direkten Übernehmen in euren Kalender.`,
+    ``,
+    `Guet Jass!`,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; color: #1c1917;">
+      <div style="background: #14532d; color: #fefce8; padding: 20px 24px; border-radius: 12px 12px 0 0;">
+        <p style="margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85;">Jassen für Fortgeschrittene</p>
+        <h1 style="margin: 6px 0 0; font-size: 22px;">Termin bestätigt (4/4)</h1>
+      </div>
+      <div style="border: 1px solid #e7e5e4; border-top: none; padding: 24px; border-radius: 0 0 12px 12px; background: #ffffff;">
+        <p style="margin-top: 0;">Hoi zäme! Vier Spieler haben zugesagt – euer Coiffeur-Termin ist fixiert:</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px;">
+          <tr>
+            <td style="padding: 8px 0; color: #78716c; width: 110px;">Anlass</td>
+            <td style="padding: 8px 0; font-weight: 600;">${escapeHtml(event.title)}</td>
+          </tr>
+          <tr>
+            <td style="padding: 8px 0; color: #78716c;">Wann</td>
+            <td style="padding: 8px 0; font-weight: 600;">${escapeHtml(formattedDate)} (${event.durationMinutes} Min.)</td>
+          </tr>
+          ${
+            event.location
+              ? `<tr><td style="padding: 8px 0; color: #78716c;">Wo</td><td style="padding: 8px 0;">${escapeHtml(event.location)}</td></tr>`
+              : ""
+          }
+          <tr>
+            <td style="padding: 8px 0; color: #78716c;">Runde (4/4)</td>
+            <td style="padding: 8px 0;">${escapeHtml(participantList)}</td>
+          </tr>
+          ${
+            event.notes
+              ? `<tr><td style="padding: 8px 0; color: #78716c;">Notiz</td><td style="padding: 8px 0;">${escapeHtml(event.notes)}</td></tr>`
+              : ""
+          }
+        </table>
+        <p style="font-size: 14px; color: #44403c; margin-bottom: 0;">
+          Die Kalendereinladung (<strong>coiffeur-termin.ics</strong>) hängt direkt an dieser E-Mail.
+        </p>
+      </div>
+    </div>
+  `;
+
+  // Variante A: Resend API
+  if (process.env.RESEND_API_KEY) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromAddress,
+        to: recipients,
+        subject,
+        text: textBody,
+        html: htmlBody,
+        attachments: [
+          {
+            filename: "coiffeur-termin.ics",
+            content: Buffer.from(icsContent, "utf-8").toString("base64"),
+            content_type: "text/calendar; method=REQUEST; charset=utf-8",
+          },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Resend Fehler (${res.status}): ${errorText}`);
+    }
+
+    return {
+      sent: true,
+      provider: "resend",
+      recipients,
+      message: `Kalendereinladung per Resend an ${recipients.length} Personen verschickt.`,
+    };
+  }
+
+  // Variante B: SMTP via Nodemailer
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: process.env.SMTP_SECURE === "true",
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: fromAddress,
+      to: recipients.join(", "),
+      subject,
+      text: textBody,
+      html: htmlBody,
+      icalEvent: {
+        filename: "coiffeur-termin.ics",
+        method: "REQUEST",
+        content: icsContent,
+      },
+    });
+
+    return {
+      sent: true,
+      provider: "smtp",
+      recipients,
+      message: `Kalendereinladung per SMTP an ${recipients.length} Personen verschickt.`,
+    };
+  }
+
+  // Kein E-Mail-Provider konfiguriert -> Hinweis zurückgeben (Download/.ics in UI funktioniert trotzdem)
+  return {
+    sent: false,
+    provider: "none",
+    recipients,
+    message:
+      "Kein E-Mail-Provider (RESEND_API_KEY oder SMTP_*) konfiguriert. Die .ics-Einladung und Kalender-Links stehen direkt in der App bereit.",
+  };
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
