@@ -370,52 +370,51 @@ export function AppointmentCard({
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-[#f4d47c]/40 bg-black/25 p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-start gap-2.5">
-                  <CalendarCheck2 className="mt-0.5 h-5 w-5 shrink-0 text-[#f4d47c]" />
-                  <div>
-                    <p className="font-chalk text-sm font-bold text-[#f7e7ae]">
-                      Termin komplett (4/4) – nicht mehr auswählbar
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <div className="animate-mail-sent inline-flex items-center gap-2 rounded-lg border border-emerald-400/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-100">
-                        <span className="relative flex h-2 w-2 shrink-0">
-                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
-                          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                        </span>
-                        <MailCheck className="animate-mail-icon h-4 w-4 shrink-0 text-emerald-300" />
-                        <span>
-                          {appointment.invite_sent_at || isDemo
-                            ? "Der Termin wurde per Mail an alle 4 Spieler versendet"
-                            : "Kalendereinladung wird per Mail an alle 4 Spieler versendet"}
-                        </span>
-                      </div>
-
-                      <a
-                        href={whatsappUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-600/25 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-600/40"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        Via WhatsApp teilen
-                      </a>
-                    </div>
-                  </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <CalendarCheck2 className="h-5 w-5 shrink-0 text-[#f4d47c]" />
+                  <p className="font-chalk text-sm font-bold text-[#f7e7ae]">
+                    Termin komplett (4/4) – nicht mehr auswählbar
+                  </p>
                 </div>
 
-                {onOpenResults && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenResults(appointment)}
-                    className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-[#f4d47c]/55 bg-[#f4d47c]/15 px-3 py-1.5 text-xs font-semibold text-[#f7e7ae] transition-colors hover:bg-[#f4d47c]/25 sm:self-center cursor-pointer"
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <div className="animate-mail-sent inline-flex min-h-8 items-center gap-2 rounded-lg border border-emerald-400/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-100">
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                    </span>
+                    <MailCheck className="animate-mail-icon h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                    <span>
+                      {appointment.invite_sent_at || isDemo
+                        ? "Der Termin wurde per Mail an alle 4 Spieler versendet"
+                        : "Kalendereinladung wird per Mail an alle 4 Spieler versendet"}
+                    </span>
+                  </div>
+
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-600/25 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-600/40"
                   >
-                    <Trophy className="h-3.5 w-3.5 text-[#f4d47c]" />
-                    {appointment.games && appointment.games.length > 0
-                      ? `Resultate bearbeiten (${appointment.games.length})`
-                      : "Resultat eintragen"}
-                  </button>
-                )}
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                    Via WhatsApp teilen
+                  </a>
+
+                  {onOpenResults && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenResults(appointment)}
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#f4d47c]/55 bg-[#f4d47c]/15 px-3 py-1.5 text-xs font-semibold text-[#f7e7ae] transition-colors hover:bg-[#f4d47c]/25 cursor-pointer"
+                    >
+                      <Trophy className="h-3.5 w-3.5 shrink-0 text-[#f4d47c]" />
+                      {appointment.games && appointment.games.length > 0
+                        ? `Resultate bearbeiten (${appointment.games.length})`
+                        : "Resultat eintragen"}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Eingetragene Jass-Resultate in Kreideschrift */}
