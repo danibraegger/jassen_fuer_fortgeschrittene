@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { getDashboardData } from "@/lib/appointments";
+import { sendPushToAllExcept } from "@/lib/push";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -68,6 +69,22 @@ export async function POST(request: Request) {
         [appointmentId, user.id]
       );
     }
+
+    // Alle anderen Spieler per PWA-Push über den neuen Terminvorschlag informieren
+    const formattedDate = new Intl.DateTimeFormat("de-CH", {
+      weekday: "short",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Europe/Zurich",
+    }).format(startsAt);
+
+    await sendPushToAllExcept(user.id, {
+      title: "🃏 Neuer Jass-Termin",
+      body: `${user.display_name} schlägt ${formattedDate} Uhr vor – bist du dabei?`,
+      url: "/",
+    }).catch(() => {});
 
     return NextResponse.json({ id: appointmentId }, { status: 201 });
   } catch (err) {

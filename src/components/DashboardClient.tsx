@@ -26,6 +26,7 @@ import {
   type SavedGameDraft,
 } from "@/components/ResultModal";
 import { LeaderboardView } from "@/components/LeaderboardView";
+import { PushNotificationButton } from "@/components/PushNotificationButton";
 
 interface DashboardClientProps {
   currentUser: Profile;
@@ -300,6 +301,8 @@ export function DashboardClient({
               <span className="hidden sm:inline">Termin vorschlagen</span>
               <span className="sm:hidden">Neu</span>
             </button>
+
+            <PushNotificationButton onNotify={showToast} />
 
             <button
               type="button"

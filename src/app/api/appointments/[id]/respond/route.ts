@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { getAppointmentById } from "@/lib/appointments";
 import { sendCalendarInviteEmail } from "@/lib/email";
+import { sendPushToUsers } from "@/lib/push";
 import type { RespondResult } from "@/types/database";
 
 export async function POST(
@@ -80,6 +81,26 @@ export async function POST(
             [id]
           );
         }
+
+        // PWA-Push an die 4 bestätigten Spieler senden
+        const confirmedUserIds = fullAppt.responses
+          .filter((r) => r.response === "accepted")
+          .map((r) => r.user_id);
+        const formattedDate = new Intl.DateTimeFormat("de-CH", {
+          weekday: "short",
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "Europe/Zurich",
+        }).format(new Date(fullAppt.starts_at));
+        const names = acceptedAttendees.map((a) => a.name).join(", ");
+
+        await sendPushToUsers(confirmedUserIds, {
+          title: "🎉 Jassrunde fixiert (4/4)!",
+          body: `${formattedDate} Uhr · Dabei: ${names}`,
+          url: "/",
+        }).catch(() => {});
       }
     } catch (err) {
       emailResult = {
