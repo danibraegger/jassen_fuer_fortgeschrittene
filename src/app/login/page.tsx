@@ -78,9 +78,6 @@ export default function LoginPage() {
           <h1 className="font-jass text-2xl font-bold tracking-tight text-[#fef7e4]">
             Jassen für Fortgeschrittene
           </h1>
-          <p className="mt-1 text-sm text-[#d9caa8]">
-            Coiffeur-Terminfindung · Zu viert
-          </p>
         </div>
 
         <div className="jass-card rounded-2xl p-6 sm:p-8">
