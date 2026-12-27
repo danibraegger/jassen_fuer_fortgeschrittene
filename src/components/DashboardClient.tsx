@@ -9,8 +9,10 @@ import {
   CheckCircle2,
   LogOut,
   Plus,
+  Trash2,
   Trophy,
   Users,
+  X,
 } from "lucide-react";
 import type { Appointment, Profile } from "@/types/database";
 import { JassSuitEmblem } from "@/components/JassSuits";
@@ -48,6 +50,8 @@ export function DashboardClient({
   const [filter, setFilter] = useState<FilterTab>("upcoming");
   const [modalOpen, setModalOpen] = useState(false);
   const [resultTarget, setResultTarget] = useState<Appointment | null>(null);
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [toast, setToast] = useState<{
     type: "success" | "error";
     text: string;
@@ -218,6 +222,24 @@ export function DashboardClient({
     router.refresh();
   }
 
+  async function handleDeleteAccount() {
+    setDeletingAccount(true);
+    try {
+      const res = await fetch("/api/auth/account", { method: "DELETE" });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast("error", data.error || "Konto konnte nicht gelöscht werden.");
+        return;
+      }
+      router.push("/login");
+      router.refresh();
+    } catch {
+      showToast("error", "Fehler beim Löschen des Kontos.");
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
+
   const now = new Date();
   const filteredAppointments = appointments
     .filter((a) => {
@@ -262,10 +284,15 @@ export function DashboardClient({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-[#c8962e]/45 bg-[#102c1d]/80 px-3 py-1.5 text-xs font-medium text-[#fef7e4] sm:inline-flex">
+            <button
+              type="button"
+              onClick={() => setAccountModalOpen(true)}
+              title="Mein Konto verwalten"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#c8962e]/45 bg-[#102c1d]/80 px-3 py-1.5 text-xs font-medium text-[#fef7e4] transition-colors hover:bg-[#0d2217] cursor-pointer"
+            >
               <Users className="h-3.5 w-3.5 text-[#eab308]" />
-              {currentUser.display_name}
-            </span>
+              <span>{currentUser.display_name}</span>
+            </button>
 
             <button
               type="button"
@@ -426,6 +453,76 @@ export function DashboardClient({
         onClose={() => setResultTarget(null)}
         onSave={handleSaveResults}
       />
+
+      {/* Konto-Modal (inkl. Konto löschen) */}
+      {accountModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/55 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="account-modal-title"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-stone-100 px-5 py-4">
+              <h2
+                id="account-modal-title"
+                className="text-base font-semibold text-stone-900"
+              >
+                Mein Konto
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAccountModalOpen(false)}
+                className="rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="rounded-xl bg-stone-50 p-3.5 text-sm">
+                <p className="font-semibold text-stone-900">
+                  {currentUser.display_name}
+                </p>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  {currentUser.email}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+                <p className="text-xs font-semibold text-rose-900">
+                  Konto dauerhaft löschen
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-rose-800/90">
+                  Dein Konto sowie deine Zusagen, Absagen und eingetragenen
+                  Punkte werden dauerhaft aus der Datenbank entfernt.
+                </p>
+                <button
+                  type="button"
+                  disabled={deletingAccount}
+                  onClick={handleDeleteAccount}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-800 disabled:opacity-50 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {deletingAccount
+                    ? "Wird gelöscht..."
+                    : "Konto endgültig löschen"}
+                </button>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setAccountModalOpen(false)}
+                  className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 cursor-pointer"
+                >
+                  Schliessen
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
