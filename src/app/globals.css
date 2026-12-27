@@ -91,3 +91,37 @@ body {
     inset 0 0 0 3px #fbf7ec,
     inset 0 0 0 4px rgba(200, 150, 46, 0.45);
 }
+
+@keyframes mailSentSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mailIconGlide {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px) rotate(-10deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(2px) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotate(0deg);
+  }
+}
+
+.animate-mail-sent {
+  animation: mailSentSlideIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-mail-icon {
+  animation: mailIconGlide 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}

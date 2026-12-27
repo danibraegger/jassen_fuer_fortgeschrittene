@@ -9,6 +9,7 @@ import {
   Download,
   Lock,
   Mail,
+  MailCheck,
   MapPin,
   MessageCircle,
   RotateCcw,
@@ -418,13 +419,24 @@ export function AppointmentCard({
                     <p className="font-chalk text-sm font-bold text-[#f7e7ae]">
                       Termin komplett (4/4) – nicht mehr auswählbar
                     </p>
-                    <p className="text-xs text-[#cfc9bb] mt-0.5">
-                      {appointment.invite_sent_at
-                        ? "Kalendereinladung per E-Mail an alle 4 Teilnehmer verschickt."
-                        : isAcceptedByMe
+                    {appointment.invite_sent_at ? (
+                      <div className="animate-mail-sent mt-2 inline-flex items-center gap-2 rounded-lg border border-emerald-400/45 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-100">
+                        <span className="relative flex h-2 w-2 shrink-0">
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                        </span>
+                        <MailCheck className="animate-mail-icon h-4 w-4 shrink-0 text-emerald-300" />
+                        <span>
+                          Der Termin wurde per Mail an alle 4 Spieler versendet
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[#cfc9bb] mt-0.5">
+                        {isAcceptedByMe
                           ? "Du bist dabei! Übernimm den Termin direkt in deinen Kalender:"
                           : "Die 4 Plätze sind vergeben. Kalendereintrag steht für die Teilnehmer bereit."}
-                    </p>
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -479,25 +491,26 @@ export function AppointmentCard({
                   In WhatsApp teilen
                 </a>
 
-                {!isDemo && onResendInvite && (isAcceptedByMe || isCreator) && (
-                  <button
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() =>
-                      handleAction("resend", () =>
-                        onResendInvite(appointment.id)
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#f5f1e6]/25 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#e5dfd0] transition-colors hover:bg-white/15 disabled:opacity-50 cursor-pointer"
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    {busyAction === "resend"
-                      ? "Wird gesendet..."
-                      : appointment.invite_sent_at
-                        ? "E-Mail erneut senden"
+                {!isDemo &&
+                  !appointment.invite_sent_at &&
+                  onResendInvite &&
+                  (isAcceptedByMe || isCreator) && (
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() =>
+                        handleAction("resend", () =>
+                          onResendInvite(appointment.id)
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#f5f1e6]/25 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#e5dfd0] transition-colors hover:bg-white/15 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      {busyAction === "resend"
+                        ? "Wird gesendet..."
                         : "E-Mail-Einladung senden"}
-                  </button>
-                )}
+                    </button>
+                  )}
 
                 {onOpenResults && (
                   <button
