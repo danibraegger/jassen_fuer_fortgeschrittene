@@ -28,37 +28,43 @@ export function PushNotificationButton({
   const [needsIosInstall, setNeedsIosInstall] = useState(false);
 
   useEffect(() => {
-    const ua = window.navigator.userAgent;
-    const isIOS = /iPad|iPhone|iPod/.test(ua);
-    const isStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
+    try {
+      const ua = window.navigator?.userAgent || "";
+      const isIOS = /iPad|iPhone|iPod/.test(ua);
+      const isStandalone =
+        Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches) ||
+        Boolean(
+          (window.navigator as Navigator & { standalone?: boolean })?.standalone
+        );
 
-    if (isIOS && !isStandalone) {
-      setNeedsIosInstall(true);
+      if (isIOS && !isStandalone) {
+        setNeedsIosInstall(true);
+        setSupported(true);
+        return;
+      }
+
+      if (
+        typeof window === "undefined" ||
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window)
+      ) {
+        return;
+      }
+
       setSupported(true);
-      return;
+
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then((reg) => reg?.pushManager?.getSubscription())
+        .then((sub) => {
+          setSubscribed(Boolean(sub));
+        })
+        .catch(() => {
+          // still silent
+        });
+    } catch {
+      // Browser unterstützt Push nicht
     }
-
-    if (
-      typeof window === "undefined" ||
-      !("serviceWorker" in navigator) ||
-      !("PushManager" in window)
-    ) {
-      return;
-    }
-
-    setSupported(true);
-
-    navigator.serviceWorker
-      .register("/sw.js")
-      .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => {
-        setSubscribed(Boolean(sub));
-      })
-      .catch(() => {
-        // still silent
-      });
   }, []);
 
   if (!supported) return null;

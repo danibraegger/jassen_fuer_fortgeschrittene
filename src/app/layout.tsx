@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Jassen für Fortgeschrittene",
   description:
     "Terminfindung und Jahresrangliste für unsere Coiffeur-Jass-Runde zu viert.",
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
