@@ -2,9 +2,23 @@ import { generateIcsContent, type CalendarEventInput } from "@/lib/calendar";
 
 export interface EmailSendResult {
   sent: boolean;
-  provider: "resend" | "smtp" | "none";
+  provider: "brevo" | "resend" | "smtp" | "none";
   recipients: string[];
   message: string;
+}
+
+function parseSender(fromRaw: string): { name: string; email: string } {
+  const match = fromRaw.match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    return {
+      name: match[1].trim().replace(/^"|"$/g, "") || "Jassen für Fortgeschrittene",
+      email: match[2].trim(),
+    };
+  }
+  return {
+    name: "Jassen für Fortgeschrittene",
+    email: fromRaw.trim(),
+  };
 }
 
 function formatGermanDateTime(iso: string): string {
@@ -101,7 +115,47 @@ export async function sendCalendarInviteEmail(
     </div>
   `;
 
-  // Variante A: Resend API
+  // Variante A: Brevo API (300 Mails/Tag gratis, ohne eigene Domain nutzbar)
+  if (process.env.BREVO_API_KEY) {
+    const sender = parseSender(fromAddress);
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": process.env.BREVO_API_KEY,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender,
+        to: event.attendees
+          .filter((a) => Boolean(a.email && a.email.includes("@")))
+          .map((a) => ({ email: a.email, name: a.name })),
+        subject,
+        textContent: textBody,
+        htmlContent: htmlBody,
+        attachment: [
+          {
+            name: "coiffeur-termin.ics",
+            content: Buffer.from(icsContent, "utf-8").toString("base64"),
+          },
+        ],
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Brevo Fehler (${res.status}): ${errorText}`);
+    }
+
+    return {
+      sent: true,
+      provider: "brevo",
+      recipients,
+      message: `Kalendereinladung per Brevo an ${recipients.length} Personen verschickt.`,
+    };
+  }
+
+  // Variante B: Resend API
   if (process.env.RESEND_API_KEY) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -178,7 +232,7 @@ export async function sendCalendarInviteEmail(
     provider: "none",
     recipients,
     message:
-      "Kein E-Mail-Provider (RESEND_API_KEY oder SMTP_*) konfiguriert. Die .ics-Einladung und Kalender-Links stehen direkt in der App bereit.",
+      "Kein E-Mail-Provider (BREVO_API_KEY, RESEND_API_KEY oder SMTP_*) konfiguriert. Die .ics-Einladung und Kalender-Links stehen direkt in der App bereit.",
   };
 }
 
@@ -231,6 +285,37 @@ export async function sendPasswordResetEmail(input: {
       </div>
     </div>
   `;
+
+  if (process.env.BREVO_API_KEY) {
+    const sender = parseSender(fromAddress);
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": process.env.BREVO_API_KEY,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: input.to, name: input.displayName }],
+        subject,
+        textContent: textBody,
+        htmlContent: htmlBody,
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Brevo Fehler (${res.status}): ${errorText}`);
+    }
+
+    return {
+      sent: true,
+      provider: "brevo",
+      recipients: [input.to],
+      message: "Reset-Link wurde per Brevo verschickt.",
+    };
+  }
 
   if (process.env.RESEND_API_KEY) {
     const res = await fetch("https://api.resend.com/emails", {

@@ -10,6 +10,7 @@ import {
   Lock,
   Mail,
   MapPin,
+  MessageCircle,
   RotateCcw,
   Trash2,
   Trophy,
@@ -150,6 +151,28 @@ export function AppointmentCard({
   const slots = Array.from({ length: appointment.max_participants }, (_, i) => {
     return accepted[i] ?? null;
   });
+
+  const whatsappDate = new Intl.DateTimeFormat("de-CH", {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/Zurich",
+  }).format(startDate);
+  const whatsappPlayers = accepted
+    .map((r) => r.profile?.display_name || "Spieler")
+    .join(", ");
+  const whatsappText = [
+    `🃏 ${appointment.title} fixiert (${accepted.length}/${appointment.max_participants})!`,
+    `📅 ${whatsappDate} Uhr`,
+    appointment.location ? `📍 ${appointment.location}` : "",
+    `👥 Dabei: ${whatsappPlayers}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
 
   return (
     <article
@@ -444,6 +467,16 @@ export function AppointmentCard({
                 >
                   <CalendarPlus className="h-3.5 w-3.5" />
                   Outlook
+                </a>
+
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-600/25 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-600/40"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  In WhatsApp teilen
                 </a>
 
                 {!isDemo && onResendInvite && (isAcceptedByMe || isCreator) && (
