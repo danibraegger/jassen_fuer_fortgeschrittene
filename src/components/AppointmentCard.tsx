@@ -165,21 +165,28 @@ export function AppointmentCard({
       ? `${whatsappText}\n\nIn Kalender übernehmen:\n${icsUrl}`
       : whatsappText;
 
-    // 1. Native Teilen-Dialog auf dem Handy (zuerst mit .ics-Datei, sonst direkt mit 1-Klick-Kalender-Link – ohne api.whatsapp.com-Zwischenseite!)
+    // 1. Native Teilen-Dialog auf dem Handy (zuerst mit .ics-Datei, bei Ablehnung direkt als Text+Link – ohne api.whatsapp.com!)
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        if (
-          typeof navigator.canShare === "function" &&
-          navigator.canShare({ files: [icsFile] })
-        ) {
+      if (
+        typeof navigator.canShare === "function" &&
+        navigator.canShare({ files: [icsFile] })
+      ) {
+        try {
           await navigator.share({
             title: appointment.title,
             text: whatsappText,
             files: [icsFile],
           });
           return;
+        } catch (err) {
+          if (err instanceof Error && err.name === "AbortError") {
+            return;
+          }
+          // Falls Android/Browser .ics im File-Share ablehnt -> weiter zu nativem Text+Link-Share
         }
+      }
 
+      try {
         await navigator.share({
           title: appointment.title,
           text: messageWithLink,
