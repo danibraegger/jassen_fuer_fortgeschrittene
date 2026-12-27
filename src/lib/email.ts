@@ -1,4 +1,5 @@
 import { generateIcsContent, type CalendarEventInput } from "@/lib/calendar";
+import { getEnv } from "@/lib/env";
 
 export interface EmailSendResult {
   sent: boolean;
@@ -53,8 +54,8 @@ export async function sendCalendarInviteEmail(
   const formattedDate = formatGermanDateTime(event.startsAt);
   const participantList = event.attendees.map((a) => a.name).join(", ");
   const fromAddress =
-    process.env.EMAIL_FROM ||
-    process.env.SMTP_USER ||
+    getEnv("EMAIL_FROM") ||
+    getEnv("SMTP_USER") ||
     "Jassen für Fortgeschrittene <onboarding@resend.dev>";
 
   const subject = `Termin bestätigt: ${event.title} (${formattedDate})`;
@@ -116,12 +117,12 @@ export async function sendCalendarInviteEmail(
   `;
 
   // Variante A: Brevo API (300 Mails/Tag gratis, ohne eigene Domain nutzbar)
-  if (process.env.BREVO_API_KEY) {
+  if (getEnv("BREVO_API_KEY")) {
     const sender = parseSender(fromAddress);
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
-        "api-key": process.env.BREVO_API_KEY,
+        "api-key": getEnv("BREVO_API_KEY")!,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
@@ -156,11 +157,11 @@ export async function sendCalendarInviteEmail(
   }
 
   // Variante B: Resend API
-  if (process.env.RESEND_API_KEY) {
+  if (getEnv("RESEND_API_KEY")) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        Authorization: `Bearer ${getEnv("RESEND_API_KEY")}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -250,8 +251,8 @@ export async function sendPasswordResetEmail(input: {
   resetUrl: string;
 }): Promise<EmailSendResult> {
   const fromAddress =
-    process.env.EMAIL_FROM ||
-    process.env.SMTP_USER ||
+    getEnv("EMAIL_FROM") ||
+    getEnv("SMTP_USER") ||
     "Jassen für Fortgeschrittene <onboarding@resend.dev>";
 
   const subject = "Passwort zurücksetzen · Jassen für Fortgeschrittene";
@@ -286,12 +287,12 @@ export async function sendPasswordResetEmail(input: {
     </div>
   `;
 
-  if (process.env.BREVO_API_KEY) {
+  if (getEnv("BREVO_API_KEY")) {
     const sender = parseSender(fromAddress);
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       headers: {
-        "api-key": process.env.BREVO_API_KEY,
+        "api-key": getEnv("BREVO_API_KEY")!,
         "Content-Type": "application/json",
         Accept: "application/json",
       },
@@ -317,11 +318,11 @@ export async function sendPasswordResetEmail(input: {
     };
   }
 
-  if (process.env.RESEND_API_KEY) {
+  if (getEnv("RESEND_API_KEY")) {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        Authorization: `Bearer ${getEnv("RESEND_API_KEY")}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({

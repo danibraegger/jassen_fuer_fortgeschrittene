@@ -1,14 +1,15 @@
 import { neon } from "@neondatabase/serverless";
+import { getEnv } from "@/lib/env";
 
 export function isDatabaseConfigured(): boolean {
-  return Boolean(process.env.DATABASE_URL);
+  return Boolean(getEnv("DATABASE_URL"));
 }
 
 export async function query<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = []
 ): Promise<{ rows: T[]; rowCount: number }> {
-  const url = process.env.DATABASE_URL;
+  const url = getEnv("DATABASE_URL");
   if (!url) {
     throw new Error("DATABASE_URL ist nicht konfiguriert.");
   }
