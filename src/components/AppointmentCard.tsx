@@ -125,10 +125,10 @@ export function AppointmentCard({
     .map((r) => r.profile?.display_name || "Spieler")
     .join(", ");
   const whatsappText = [
-    `🃏 ${appointment.title} fixiert (${accepted.length}/${appointment.max_participants})!`,
-    `📅 ${whatsappDate} Uhr`,
-    appointment.location ? `📍 ${appointment.location}` : "",
-    `👥 Dabei: ${whatsappPlayers}`,
+    `*${appointment.title} fixiert (${accepted.length}/${appointment.max_participants})!*`,
+    `Wann: ${whatsappDate} Uhr`,
+    appointment.location ? `Wo: ${appointment.location}` : "",
+    `Dabei: ${whatsappPlayers}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -151,7 +151,7 @@ export function AppointmentCard({
     );
 
     const icsFile = new File([icsContent], "coiffeur-jass.ics", {
-      type: "text/calendar;charset=utf-8",
+      type: "text/calendar",
     });
 
     const origin =
@@ -162,32 +162,37 @@ export function AppointmentCard({
         : "";
 
     const messageWithLink = icsUrl
-      ? `${whatsappText}\n\n📲 Direkt in Kalender laden:\n${icsUrl}`
+      ? `${whatsappText}\n\nIn Kalender übernehmen:\n${icsUrl}`
       : whatsappText;
 
-    // 1. Auf dem Handy (iOS/Android): Echte .ics-Datei direkt über Teilen-Menü in WhatsApp senden
-    if (
-      typeof navigator !== "undefined" &&
-      typeof navigator.share === "function" &&
-      typeof navigator.canShare === "function" &&
-      navigator.canShare({ files: [icsFile] })
-    ) {
+    // 1. Native Teilen-Dialog auf dem Handy (zuerst mit .ics-Datei, sonst direkt mit 1-Klick-Kalender-Link – ohne api.whatsapp.com-Zwischenseite!)
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
+        if (
+          typeof navigator.canShare === "function" &&
+          navigator.canShare({ files: [icsFile] })
+        ) {
+          await navigator.share({
+            title: appointment.title,
+            text: whatsappText,
+            files: [icsFile],
+          });
+          return;
+        }
+
         await navigator.share({
           title: appointment.title,
-          text: whatsappText,
-          files: [icsFile],
+          text: messageWithLink,
         });
         return;
       } catch (err) {
-        // Benutzer hat Teilen-Dialog abgebrochen -> nichts weiter tun
         if (err instanceof Error && err.name === "AbortError") {
           return;
         }
       }
     }
 
-    // 2. Auf dem Desktop: WhatsApp mit direktem 1-Klick-Kalender-Link öffnen
+    // 2. Fallback nur für Desktop-Browser ohne navigator.share
     window.open(
       `https://wa.me/?text=${encodeURIComponent(messageWithLink)}`,
       "_blank",
