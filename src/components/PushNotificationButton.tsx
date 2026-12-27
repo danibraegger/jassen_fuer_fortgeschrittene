@@ -164,7 +164,7 @@ export function PushNotificationButton({
             ? "Push-Benachrichtigungen aktiv (klicken zum Deaktivieren)"
             : "Push-Benachrichtigungen aktivieren"
         }
-        className={`rounded-xl border p-2 transition-colors disabled:opacity-50 cursor-pointer ${
+        className={`shrink-0 rounded-xl border p-2 transition-colors disabled:opacity-50 cursor-pointer ${
           subscribed
             ? "border-[#eab308]/70 bg-[#c8962e]/25 text-[#f7e7ae] hover:bg-[#c8962e]/35"
             : "border-[#c8962e]/45 bg-[#102c1d]/80 text-[#d6c49e] hover:bg-[#0d2217] hover:text-[#fef7e4]"

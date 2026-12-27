@@ -305,35 +305,23 @@ export function DashboardClient({
     <div className="min-h-screen">
       {/* Header im grünen Jass-Teppich-Stil */}
       <header className="jass-felt sticky top-0 z-30 border-b-2 border-[#c8962e]/75 shadow-sm">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <JassSuitEmblem size="sm" />
-            <div>
-              <h1 className="font-jass text-base font-bold tracking-tight text-[#fef7e4] sm:text-xl">
-                Jassen für Fortgeschrittene
-              </h1>
-            </div>
+            <h1 className="font-jass truncate text-sm font-bold tracking-tight text-[#fef7e4] sm:text-xl">
+              Jassen für Fortgeschrittene
+            </h1>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setAccountModalOpen(true)}
               title="Mein Konto verwalten"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#c8962e]/45 bg-[#102c1d]/80 px-3 py-1.5 text-xs font-medium text-[#fef7e4] transition-colors hover:bg-[#0d2217] cursor-pointer"
+              className="inline-flex max-w-[100px] items-center gap-1.5 rounded-full border border-[#c8962e]/45 bg-[#102c1d]/80 px-2.5 py-1.5 text-xs font-medium text-[#fef7e4] transition-colors hover:bg-[#0d2217] cursor-pointer sm:max-w-none sm:px-3"
             >
-              <Users className="h-3.5 w-3.5 text-[#eab308]" />
-              <span>{currentUser.display_name}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#eab308]/60 bg-[#c8962e] px-3.5 py-2 text-sm font-semibold text-[#1a1205] shadow-xs transition-colors hover:bg-[#d9a63a] cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Termin vorschlagen</span>
-              <span className="sm:hidden">Neu</span>
+              <Users className="h-3.5 w-3.5 shrink-0 text-[#eab308]" />
+              <span className="truncate">{currentUser.display_name}</span>
             </button>
 
             <PushNotificationButton onNotify={showToast} />
@@ -347,7 +335,7 @@ export function DashboardClient({
                   ? "E-Mail-Benachrichtigungen aktiv (klicken zum Deaktivieren)"
                   : "E-Mail-Benachrichtigungen aktivieren"
               }
-              className={`rounded-xl border p-2 transition-colors disabled:opacity-50 cursor-pointer ${
+              className={`shrink-0 rounded-xl border p-2 transition-colors disabled:opacity-50 cursor-pointer ${
                 emailNotifyEnabled
                   ? "border-[#eab308]/70 bg-[#c8962e]/25 text-[#f7e7ae] hover:bg-[#c8962e]/35"
                   : "border-[#c8962e]/45 bg-[#102c1d]/80 text-[#d6c49e] hover:bg-[#0d2217] hover:text-[#fef7e4]"
@@ -364,7 +352,7 @@ export function DashboardClient({
               type="button"
               onClick={handleLogout}
               title="Abmelden"
-              className="rounded-xl border border-[#c8962e]/45 bg-[#102c1d]/80 p-2 text-[#d6c49e] transition-colors hover:bg-[#0d2217] hover:text-[#fef7e4] cursor-pointer"
+              className="shrink-0 rounded-xl border border-[#c8962e]/45 bg-[#102c1d]/80 p-2 text-[#d6c49e] transition-colors hover:bg-[#0d2217] hover:text-[#fef7e4] cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -425,30 +413,41 @@ export function DashboardClient({
           <LeaderboardView appointments={appointments} profiles={profiles} />
         ) : (
           <>
-            {/* Filter & Statistik */}
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="inline-flex rounded-xl border border-[#d4c29e] bg-[#fbf6ea] p-1 shadow-2xs">
-                {(
-                  [
-                    { id: "upcoming", label: "Anstehend" },
-                    { id: "open", label: `Offen (${openCount})` },
-                    { id: "confirmed", label: `Fixiert (${confirmedCount})` },
-                    { id: "past", label: `Vergangen (${pastCount})` },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setFilter(tab.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
-                      filter === tab.id
-                        ? "bg-[#173c28] text-[#fef7e4]"
-                        : "text-[#65533a] hover:text-[#231b12]"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+            {/* Filter, Neuer Termin & Statistik */}
+            <div className="mb-6 flex flex-col gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="inline-flex w-full justify-between overflow-x-auto rounded-xl border border-[#d4c29e] bg-[#fbf6ea] p-1 shadow-2xs sm:w-auto sm:justify-start">
+                  {(
+                    [
+                      { id: "upcoming", label: "Anstehend" },
+                      { id: "open", label: `Offen (${openCount})` },
+                      { id: "confirmed", label: `Fixiert (${confirmedCount})` },
+                      { id: "past", label: `Vergangen (${pastCount})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setFilter(tab.id)}
+                      className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer sm:px-3 sm:text-sm ${
+                        filter === tab.id
+                          ? "bg-[#173c28] text-[#fef7e4]"
+                          : "text-[#65533a] hover:text-[#231b12]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#c8962e] bg-[#c8962e] px-4 py-2.5 text-sm font-semibold text-[#1a1205] shadow-xs transition-colors hover:bg-[#d9a63a] sm:w-auto sm:py-2 cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Neuen Termin vorschlagen</span>
+                </button>
               </div>
 
               <p className="text-xs font-medium text-[#756248]">

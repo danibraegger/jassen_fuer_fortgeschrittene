@@ -127,7 +127,7 @@ export function JassSuitEmblem({ size = "sm" }: { size?: "sm" | "md" }) {
   const iconCls = size === "md" ? "h-5 w-5" : "h-4 w-4";
   return (
     <div
-      className={`grid grid-cols-2 gap-0.5 rounded-xl border border-[#d6b873]/70 bg-[#fbf5e6] shadow-xs ${
+      className={`grid shrink-0 grid-cols-2 gap-0.5 rounded-xl border border-[#d6b873]/70 bg-[#fbf5e6] shadow-xs ${
         size === "md" ? "p-2" : "p-1.5"
       }`}
       aria-hidden="true"
