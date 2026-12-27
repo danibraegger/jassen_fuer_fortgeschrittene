@@ -23,9 +23,10 @@ export async function getDashboardData(): Promise<{
         id: string;
         display_name: string;
         email: string;
+        email_notifications: boolean;
         created_at: Date | string;
       }>(
-        `select id, display_name, email, created_at
+        `select id, display_name, email, email_notifications, created_at
          from public.users
          order by display_name asc`
       ),
@@ -84,6 +85,7 @@ export async function getDashboardData(): Promise<{
     id: u.id,
     display_name: u.display_name,
     email: u.email,
+    email_notifications: u.email_notifications ?? true,
     created_at: toIso(u.created_at)!,
   }));
 

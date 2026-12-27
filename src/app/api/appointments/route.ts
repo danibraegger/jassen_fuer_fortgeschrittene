@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { getDashboardData } from "@/lib/appointments";
 import { sendPushToAllExcept } from "@/lib/push";
+import { sendNewAppointmentEmail } from "@/lib/email";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -85,6 +86,34 @@ export async function POST(request: Request) {
       body: `${user.display_name} schlägt ${formattedDate} Uhr vor – bist du dabei?`,
       url: "/",
     }).catch(() => {});
+
+    // E-Mail-Benachrichtigung an alle anderen Spieler mit aktiviertem E-Mail-Toggle
+    const { rows: notifyUsers } = await query<{
+      display_name: string;
+      email: string;
+    }>(
+      `select display_name, email
+       from public.users
+       where id <> $1 and email_notifications = true`,
+      [user.id]
+    );
+
+    if (notifyUsers.length > 0) {
+      const origin =
+        process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||
+        new URL(request.url).origin;
+
+      await sendNewAppointmentEmail({
+        recipients: notifyUsers.map((u) => ({
+          name: u.display_name,
+          email: u.email,
+        })),
+        creatorName: user.display_name,
+        title: title.slice(0, 120),
+        startsAt: startsAt.toISOString(),
+        appUrl: origin,
+      }).catch(() => {});
+    }
 
     return NextResponse.json({ id: appointmentId }, { status: 201 });
   } catch (err) {

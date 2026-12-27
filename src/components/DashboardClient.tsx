@@ -8,6 +8,8 @@ import {
   CalendarDays,
   CheckCircle2,
   LogOut,
+  Mail,
+  MailCheck,
   Plus,
   Trash2,
   Trophy,
@@ -53,6 +55,10 @@ export function DashboardClient({
   const [resultTarget, setResultTarget] = useState<Appointment | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [emailNotifyEnabled, setEmailNotifyEnabled] = useState<boolean>(
+    currentUser.email_notifications ?? true
+  );
+  const [togglingEmail, setTogglingEmail] = useState(false);
   const [toast, setToast] = useState<{
     type: "success" | "error";
     text: string;
@@ -217,6 +223,33 @@ export function DashboardClient({
     );
   }
 
+  async function handleToggleEmailNotify() {
+    setTogglingEmail(true);
+    const nextValue = !emailNotifyEnabled;
+    try {
+      const res = await fetch("/api/auth/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email_notifications: nextValue }),
+      });
+      if (!res.ok) {
+        showToast("error", "E-Mail-Einstellung konnte nicht gespeichert werden.");
+        return;
+      }
+      setEmailNotifyEnabled(nextValue);
+      showToast(
+        "success",
+        nextValue
+          ? "E-Mail-Benachrichtigungen aktiviert (neue Termine & 4/4-Kalendereinladungen)."
+          : "E-Mail-Benachrichtigungen deaktiviert."
+      );
+    } catch {
+      showToast("error", "Verbindung zum Server fehlgeschlagen.");
+    } finally {
+      setTogglingEmail(false);
+    }
+  }
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
@@ -303,6 +336,28 @@ export function DashboardClient({
             </button>
 
             <PushNotificationButton onNotify={showToast} />
+
+            <button
+              type="button"
+              disabled={togglingEmail}
+              onClick={() => void handleToggleEmailNotify()}
+              title={
+                emailNotifyEnabled
+                  ? "E-Mail-Benachrichtigungen aktiv (klicken zum Deaktivieren)"
+                  : "E-Mail-Benachrichtigungen aktivieren"
+              }
+              className={`rounded-xl border p-2 transition-colors disabled:opacity-50 cursor-pointer ${
+                emailNotifyEnabled
+                  ? "border-[#eab308]/70 bg-[#c8962e]/25 text-[#f7e7ae] hover:bg-[#c8962e]/35"
+                  : "border-[#c8962e]/45 bg-[#102c1d]/80 text-[#d6c49e] hover:bg-[#0d2217] hover:text-[#fef7e4]"
+              }`}
+            >
+              {emailNotifyEnabled ? (
+                <MailCheck className="h-4 w-4" />
+              ) : (
+                <Mail className="h-4 w-4" />
+              )}
+            </button>
 
             <button
               type="button"

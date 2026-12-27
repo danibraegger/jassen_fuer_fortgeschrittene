@@ -2,6 +2,7 @@ export interface Profile {
   id: string;
   display_name: string;
   email: string;
+  email_notifications?: boolean;
   created_at: string;
 }
 

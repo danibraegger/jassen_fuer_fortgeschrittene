@@ -138,9 +138,10 @@ export async function getCurrentUser(): Promise<Profile | null> {
     id: string;
     display_name: string;
     email: string;
+    email_notifications: boolean;
     created_at: Date | string;
   }>(
-    `select u.id, u.display_name, u.email, u.created_at
+    `select u.id, u.display_name, u.email, u.email_notifications, u.created_at
      from public.sessions s
      join public.users u on u.id = s.user_id
      where s.token_hash = $1
@@ -155,6 +156,7 @@ export async function getCurrentUser(): Promise<Profile | null> {
     id: row.id,
     display_name: row.display_name,
     email: row.email,
+    email_notifications: row.email_notifications ?? true,
     created_at:
       row.created_at instanceof Date
         ? row.created_at.toISOString()

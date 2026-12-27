@@ -10,8 +10,12 @@ create table if not exists public.users (
   display_name text not null check (char_length(trim(display_name)) between 1 and 80),
   email text not null unique,
   password_hash text not null,
+  email_notifications boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+alter table public.users
+  add column if not exists email_notifications boolean not null default true;
 
 create unique index if not exists idx_users_email_unique on public.users (lower(email));
 create unique index if not exists idx_users_display_name_unique on public.users (lower(trim(display_name)));

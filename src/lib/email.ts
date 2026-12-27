@@ -406,3 +406,130 @@ export async function sendPasswordResetEmail(input: {
       "Kein E-Mail-Versand (RESEND_API_KEY oder SMTP) konfiguriert. Bitte zuerst E-Mail-Versand einrichten.",
   };
 }
+
+export async function sendNewAppointmentEmail(input: {
+  recipients: { name: string; email: string }[];
+  creatorName: string;
+  title: string;
+  startsAt: string;
+  appUrl: string;
+}): Promise<EmailSendResult> {
+  const validRecipients = input.recipients.filter((r) =>
+    Boolean(r.email && r.email.includes("@"))
+  );
+  if (validRecipients.length === 0) {
+    return {
+      sent: false,
+      provider: "none",
+      recipients: [],
+      message: "Keine Empfänger mit aktivierter E-Mail-Benachrichtigung.",
+    };
+  }
+
+  const fromAddress =
+    getEnv("EMAIL_FROM") ||
+    getEnv("SMTP_USER") ||
+    "Jassen für Fortgeschrittene <onboarding@resend.dev>";
+
+  const formattedDate = formatGermanDateTime(input.startsAt);
+  const subject = `Neuer Jass-Termin vorgeschlagen: ${formattedDate}`;
+  const textBody = [
+    `Hoi zäme!`,
+    ``,
+    `${input.creatorName} hat einen neuen Termin für «${input.title}» vorgeschlagen:`,
+    `Wann: ${formattedDate} Uhr`,
+    ``,
+    `Jetzt in der App zusagen oder ablehnen:`,
+    input.appUrl,
+    ``,
+    `Guet Jass!`,
+  ].join("\n");
+
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; color: #231b12;">
+      <div style="background: #173c28; color: #fef7e4; padding: 20px 24px; border-radius: 12px 12px 0 0; border-bottom: 3px solid #c8962e;">
+        <h1 style="margin: 0; font-size: 20px; font-family: Georgia, serif;">Jassen für Fortgeschrittene</h1>
+      </div>
+      <div style="border: 1px solid #d5c39e; border-top: none; padding: 24px; border-radius: 0 0 12px 12px; background: #fcf8ee;">
+        <p style="margin-top: 0;">Hoi zäme!</p>
+        <p><strong>${escapeHtml(input.creatorName)}</strong> hat einen neuen Termin vorgeschlagen:</p>
+        <div style="background: #202528; color: #f6f1e4; border: 3px solid #7d5228; border-radius: 10px; padding: 14px 18px; margin: 16px 0;">
+          <div style="font-weight: 700; font-size: 16px; color: #f7e7ae;">${escapeHtml(input.title)}</div>
+          <div style="margin-top: 4px; font-size: 14px;">${escapeHtml(formattedDate)} Uhr</div>
+        </div>
+        <p style="margin: 22px 0 0;">
+          <a href="${escapeHtml(input.appUrl)}" style="display: inline-block; background: #173c28; color: #fef7e4; text-decoration: none; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 14px;">
+            Jetzt abstimmen
+          </a>
+        </p>
+      </div>
+    </div>
+  `;
+
+  if (getEnv("BREVO_API_KEY")) {
+    const sender = parseSender(fromAddress);
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": getEnv("BREVO_API_KEY")!,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender,
+        to: validRecipients.map((r) => ({ email: r.email, name: r.name })),
+        subject,
+        textContent: textBody,
+        htmlContent: htmlBody,
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Brevo Fehler (${res.status}): ${errorText}`);
+    }
+
+    return {
+      sent: true,
+      provider: "brevo",
+      recipients: validRecipients.map((r) => r.email),
+      message: `Termin-Benachrichtigung an ${validRecipients.length} Personen verschickt.`,
+    };
+  }
+
+  if (getEnv("RESEND_API_KEY")) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${getEnv("RESEND_API_KEY")}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromAddress,
+        to: validRecipients.map((r) => r.email),
+        subject,
+        text: textBody,
+        html: htmlBody,
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Resend Fehler (${res.status}): ${errorText}`);
+    }
+
+    return {
+      sent: true,
+      provider: "resend",
+      recipients: validRecipients.map((r) => r.email),
+      message: `Termin-Benachrichtigung an ${validRecipients.length} Personen verschickt.`,
+    };
+  }
+
+  return {
+    sent: false,
+    provider: "none",
+    recipients: validRecipients.map((r) => r.email),
+    message: "Kein E-Mail-Provider konfiguriert.",
+  };
+}

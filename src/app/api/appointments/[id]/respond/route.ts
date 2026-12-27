@@ -50,7 +50,11 @@ export async function POST(
       const fullAppt = await getAppointmentById(id);
       if (fullAppt) {
         const acceptedAttendees = fullAppt.responses
-          .filter((r) => r.response === "accepted")
+          .filter(
+            (r) =>
+              r.response === "accepted" &&
+              r.profile?.email_notifications !== false
+          )
           .map((r) => ({
             name: r.profile?.display_name || "Spieler",
             email: r.profile?.email || "",
