@@ -189,3 +189,111 @@ function escapeHtml(str: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+export async function sendPasswordResetEmail(input: {
+  to: string;
+  displayName: string;
+  resetUrl: string;
+}): Promise<EmailSendResult> {
+  const fromAddress =
+    process.env.EMAIL_FROM ||
+    process.env.SMTP_USER ||
+    "Jassen für Fortgeschrittene <onboarding@resend.dev>";
+
+  const subject = "Passwort zurücksetzen · Jassen für Fortgeschrittene";
+  const textBody = [
+    `Hoi ${input.displayName},`,
+    ``,
+    `du hast angefragt, dein Passwort für «Jassen für Fortgeschrittene» zurückzusetzen.`,
+    `Über den folgenden Link kannst du ein neues Passwort vergeben (gültig für 1 Stunde):`,
+    ``,
+    input.resetUrl,
+    ``,
+    `Falls du das nicht warst, kannst du diese E-Mail einfach ignorieren.`,
+  ].join("\n");
+
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; color: #231b12;">
+      <div style="background: #173c28; color: #fef7e4; padding: 20px 24px; border-radius: 12px 12px 0 0; border-bottom: 3px solid #c8962e;">
+        <h1 style="margin: 0; font-size: 20px; font-family: Georgia, serif;">Jassen für Fortgeschrittene</h1>
+      </div>
+      <div style="border: 1px solid #d5c39e; border-top: none; padding: 24px; border-radius: 0 0 12px 12px; background: #fcf8ee;">
+        <p style="margin-top: 0;">Hoi ${escapeHtml(input.displayName)},</p>
+        <p>über den folgenden Button kannst du ein neues Passwort festlegen (der Link ist <strong>1 Stunde</strong> gültig):</p>
+        <p style="margin: 24px 0;">
+          <a href="${escapeHtml(input.resetUrl)}" style="display: inline-block; background: #173c28; color: #fef7e4; text-decoration: none; padding: 12px 20px; border-radius: 10px; font-weight: 600;">
+            Neues Passwort festlegen
+          </a>
+        </p>
+        <p style="font-size: 12px; color: #756248; margin-bottom: 0;">
+          Falls du kein neues Passwort angefordert hast, kannst du diese E-Mail einfach ignorieren.
+        </p>
+      </div>
+    </div>
+  `;
+
+  if (process.env.RESEND_API_KEY) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromAddress,
+        to: [input.to],
+        subject,
+        text: textBody,
+        html: htmlBody,
+      }),
+    });
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(`Resend Fehler (${res.status}): ${errorText}`);
+    }
+
+    return {
+      sent: true,
+      provider: "resend",
+      recipients: [input.to],
+      message: "Reset-Link wurde per E-Mail verschickt.",
+    };
+  }
+
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    const nodemailer = (await import("nodemailer")).default;
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT || 587),
+      secure: process.env.SMTP_SECURE === "true",
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from: fromAddress,
+      to: input.to,
+      subject,
+      text: textBody,
+      html: htmlBody,
+    });
+
+    return {
+      sent: true,
+      provider: "smtp",
+      recipients: [input.to],
+      message: "Reset-Link wurde per E-Mail verschickt.",
+    };
+  }
+
+  return {
+    sent: false,
+    provider: "none",
+    recipients: [input.to],
+    message:
+      "Kein E-Mail-Versand (RESEND_API_KEY oder SMTP) konfiguriert. Bitte zuerst E-Mail-Versand einrichten.",
+  };
+}

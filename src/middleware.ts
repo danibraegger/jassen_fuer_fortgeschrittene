@@ -5,7 +5,9 @@ export function middleware(request: NextRequest) {
   const hasSessionCookie = Boolean(request.cookies.get("jass_session")?.value);
 
   const isAuthRoute =
-    pathname.startsWith("/login") || pathname.startsWith("/register");
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/reset-password");
   const isApiRoute = pathname.startsWith("/api");
 
   if (!hasSessionCookie && !isAuthRoute && !isApiRoute) {

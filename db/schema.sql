@@ -13,7 +13,20 @@ create table if not exists public.users (
   created_at timestamptz not null default now()
 );
 
-create index if not exists idx_users_email on public.users (lower(email));
+create unique index if not exists idx_users_email_unique on public.users (lower(email));
+create unique index if not exists idx_users_display_name_unique on public.users (lower(trim(display_name)));
+
+-- 1b. Passwort-Reset-Tokens (1 Stunde gültig, gehasht gespeichert)
+create table if not exists public.password_reset_tokens (
+  token_hash text primary key,
+  user_id uuid not null references public.users (id) on delete cascade,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_password_reset_tokens_user_id on public.password_reset_tokens (user_id);
+create index if not exists idx_password_reset_tokens_expires_at on public.password_reset_tokens (expires_at);
 
 -- 2. Sessions (HttpOnly Cookie-Authentifizierung)
 create table if not exists public.sessions (

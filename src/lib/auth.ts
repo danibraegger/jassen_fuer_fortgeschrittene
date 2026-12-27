@@ -75,10 +75,18 @@ export async function verifyPassword(
   return timingSafeEqualBytes(derived, expected);
 }
 
-async function hashSessionToken(token: string): Promise<string> {
-  const data = new TextEncoder().encode(token);
+export function generateRandomToken(byteLength = 32): string {
+  return bytesToHex(crypto.getRandomValues(new Uint8Array(byteLength)));
+}
+
+export async function sha256Hex(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return bytesToHex(new Uint8Array(digest));
+}
+
+async function hashSessionToken(token: string): Promise<string> {
+  return sha256Hex(token);
 }
 
 export async function createSession(userId: string): Promise<void> {

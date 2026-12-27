@@ -35,14 +35,33 @@ export async function POST(request: Request) {
       );
     }
 
-    const existing = await query<{ id: string }>(
+    const existingEmail = await query<{ id: string }>(
       `select id from public.users where lower(email) = $1 limit 1`,
       [email]
     );
 
-    if (existing.rows.length > 0) {
+    if (existingEmail.rows.length > 0) {
       return NextResponse.json(
-        { error: "Diese E-Mail-Adresse ist bereits registriert." },
+        {
+          error:
+            "Diese E-Mail-Adresse ist bereits registriert. Hast du dein Passwort vergessen?",
+          code: "DUPLICATE_EMAIL",
+        },
+        { status: 409 }
+      );
+    }
+
+    const existingName = await query<{ id: string }>(
+      `select id from public.users where lower(trim(display_name)) = lower($1) limit 1`,
+      [displayName]
+    );
+
+    if (existingName.rows.length > 0) {
+      return NextResponse.json(
+        {
+          error: `Der Name «${displayName}» ist bereits vergeben. Falls das dein Konto ist, nutze bitte «Passwort vergessen?».`,
+          code: "DUPLICATE_NAME",
+        },
         { status: 409 }
       );
     }
