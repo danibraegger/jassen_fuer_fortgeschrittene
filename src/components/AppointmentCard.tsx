@@ -16,7 +16,6 @@ import {
   X,
 } from "lucide-react";
 import type { Appointment, Profile } from "@/types/database";
-import { generateIcsContent } from "@/lib/calendar";
 import { JASS_SUITS } from "@/components/JassSuits";
 
 interface AppointmentCardProps {
@@ -133,27 +132,7 @@ export function AppointmentCard({
     .filter(Boolean)
     .join("\n");
 
-  async function handleShareWhatsApp() {
-    const icsContent = generateIcsContent(
-      {
-        id: appointment.id,
-        title: appointment.title,
-        startsAt: appointment.starts_at,
-        durationMinutes: appointment.duration_minutes,
-        location: appointment.location,
-        notes: appointment.notes,
-        attendees: accepted.map((r) => ({
-          name: r.profile?.display_name || "Spieler",
-          email: "",
-        })),
-      },
-      "PUBLISH"
-    );
-
-    const icsFile = new File([icsContent], "coiffeur-jass.ics", {
-      type: "text/calendar",
-    });
-
+  function handleShareWhatsApp() {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "";
     const icsUrl =
@@ -165,46 +144,10 @@ export function AppointmentCard({
       ? `${whatsappText}\n\nIn Kalender übernehmen:\n${icsUrl}`
       : whatsappText;
 
-    // 1. Native Teilen-Dialog auf dem Handy (zuerst mit .ics-Datei, bei Ablehnung direkt als Text+Link – ohne api.whatsapp.com!)
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      if (
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [icsFile] })
-      ) {
-        try {
-          await navigator.share({
-            title: appointment.title,
-            text: whatsappText,
-            files: [icsFile],
-          });
-          return;
-        } catch (err) {
-          if (err instanceof Error && err.name === "AbortError") {
-            return;
-          }
-          // Falls Android/Browser .ics im File-Share ablehnt -> weiter zu nativem Text+Link-Share
-        }
-      }
-
-      try {
-        await navigator.share({
-          title: appointment.title,
-          text: messageWithLink,
-        });
-        return;
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-      }
-    }
-
-    // 2. Fallback nur für Desktop-Browser ohne navigator.share
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(messageWithLink)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    // Direkter Native-Deep-Link in die installierte WhatsApp-App (keine api.whatsapp.com-Zwischenseite!)
+    window.location.href = `whatsapp://send?text=${encodeURIComponent(
+      messageWithLink
+    )}`;
   }
 
   return (
@@ -468,7 +411,7 @@ export function AppointmentCard({
 
                   <button
                     type="button"
-                    onClick={() => void handleShareWhatsApp()}
+                    onClick={handleShareWhatsApp}
                     className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-600/25 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-600/40 cursor-pointer"
                   >
                     <MessageCircle className="h-3.5 w-3.5 shrink-0" />
