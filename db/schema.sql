@@ -85,3 +85,94 @@ create table if not exists public.jass_scores (
 
 create index if not exists idx_jass_scores_game_id on public.jass_scores (game_id);
 create index if not exists idx_jass_scores_user_id on public.jass_scores (user_id);
+
+-- 6. Atomare Funktion für Zusagen/Absagen mit 4-Spieler-Sperre (HTTP-kompatibel)
+create or replace function public.respond_to_appointment_neon(
+  p_appointment_id uuid,
+  p_user_id uuid,
+  p_response text
+)
+returns jsonb
+language plpgsql
+as $$
+declare
+  v_appt public.appointments%rowtype;
+  v_existing text;
+  v_accepted_count integer;
+  v_just_confirmed boolean := false;
+begin
+  if p_response not in ('accepted', 'declined', 'clear') then
+    raise exception 'Ungültige Antwort.';
+  end if;
+
+  select *
+  into v_appt
+  from public.appointments
+  where id = p_appointment_id
+  for update;
+
+  if not found then
+    raise exception 'Termin wurde nicht gefunden.';
+  end if;
+
+  if v_appt.status = 'cancelled' then
+    raise exception 'Dieser Termin wurde abgesagt.';
+  end if;
+
+  if v_appt.status = 'confirmed' then
+    raise exception 'Dieser Termin ist bereits vollständig besetzt (4/4) und nicht mehr auswählbar.';
+  end if;
+
+  select response
+  into v_existing
+  from public.appointment_responses
+  where appointment_id = p_appointment_id
+    and user_id = p_user_id;
+
+  if p_response = 'clear' then
+    delete from public.appointment_responses
+    where appointment_id = p_appointment_id
+      and user_id = p_user_id;
+  else
+    if p_response = 'accepted' and coalesce(v_existing, '') <> 'accepted' then
+      select count(*)
+      into v_accepted_count
+      from public.appointment_responses
+      where appointment_id = p_appointment_id
+        and response = 'accepted';
+
+      if v_accepted_count >= v_appt.max_participants then
+        raise exception 'Dieser Termin ist bereits voll (%/%).', v_accepted_count, v_appt.max_participants;
+      end if;
+    end if;
+
+    insert into public.appointment_responses (appointment_id, user_id, response, responded_at)
+    values (p_appointment_id, p_user_id, p_response, now())
+    on conflict (appointment_id, user_id) do update
+      set response = excluded.response,
+          responded_at = now();
+  end if;
+
+  select count(*)
+  into v_accepted_count
+  from public.appointment_responses
+  where appointment_id = p_appointment_id
+    and response = 'accepted';
+
+  if v_accepted_count >= v_appt.max_participants then
+    update public.appointments
+    set status = 'confirmed',
+        confirmed_at = now()
+    where id = p_appointment_id;
+    v_just_confirmed := true;
+  end if;
+
+  return jsonb_build_object(
+    'appointment_id', p_appointment_id,
+    'status', case when v_just_confirmed then 'confirmed' else v_appt.status end,
+    'accepted_count', v_accepted_count,
+    'max_participants', v_appt.max_participants,
+    'just_confirmed', v_just_confirmed
+  );
+end;
+$$;

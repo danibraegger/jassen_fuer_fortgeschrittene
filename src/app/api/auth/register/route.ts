@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPool } from "@/lib/db";
+import { query } from "@/lib/db";
 import { createSession, hashPassword } from "@/lib/auth";
 
 export async function POST(request: Request) {
@@ -35,8 +35,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const pool = getPool();
-    const existing = await pool.query(
+    const existing = await query<{ id: string }>(
       `select id from public.users where lower(email) = $1 limit 1`,
       [email]
     );
@@ -48,8 +47,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const passwordHash = hashPassword(password);
-    const { rows } = await pool.query<{
+    const passwordHash = await hashPassword(password);
+    const { rows } = await query<{
       id: string;
       display_name: string;
       email: string;

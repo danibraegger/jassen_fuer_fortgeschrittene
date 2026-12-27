@@ -39,7 +39,15 @@ export default function LoginPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = (await res.json()) as { error?: string };
+      const text = await res.text();
+      let data: { error?: string } = {};
+      try {
+        data = JSON.parse(text) as { error?: string };
+      } catch {
+        data = {
+          error: `Serverfehler (${res.status}): ${text.slice(0, 120)}`,
+        };
+      }
 
       if (!res.ok) {
         setError(data.error || "Anmeldung fehlgeschlagen.");

@@ -1,4 +1,4 @@
-import { getPool } from "@/lib/db";
+import { query } from "@/lib/db";
 import type {
   Appointment,
   AppointmentResponse,
@@ -17,33 +17,31 @@ export async function getDashboardData(): Promise<{
   profiles: Profile[];
   appointments: Appointment[];
 }> {
-  const pool = getPool();
-
   const [usersRes, apptsRes, responsesRes, gamesRes, scoresRes] =
     await Promise.all([
-      pool.query<{
+      query<{
         id: string;
         display_name: string;
         email: string;
-        created_at: Date;
+        created_at: Date | string;
       }>(
         `select id, display_name, email, created_at
          from public.users
          order by display_name asc`
       ),
-      pool.query<{
+      query<{
         id: string;
         title: string;
-        starts_at: Date;
+        starts_at: Date | string;
         duration_minutes: number;
         location: string;
         notes: string;
         max_participants: number;
         status: AppointmentStatus;
-        confirmed_at: Date | null;
-        invite_sent_at: Date | null;
+        confirmed_at: Date | string | null;
+        invite_sent_at: Date | string | null;
         created_by: string;
-        created_at: Date;
+        created_at: Date | string;
       }>(
         `select id, title, starts_at, duration_minutes, location, notes,
                 max_participants, status, confirmed_at, invite_sent_at,
@@ -51,28 +49,28 @@ export async function getDashboardData(): Promise<{
          from public.appointments
          order by starts_at asc`
       ),
-      pool.query<{
+      query<{
         id: string;
         appointment_id: string;
         user_id: string;
         response: ResponseType;
-        responded_at: Date;
+        responded_at: Date | string;
       }>(
         `select id, appointment_id, user_id, response, responded_at
          from public.appointment_responses
          order by responded_at asc`
       ),
-      pool.query<{
+      query<{
         id: string;
         appointment_id: string;
         game_number: number;
-        played_at: Date;
+        played_at: Date | string;
       }>(
         `select id, appointment_id, game_number, played_at
          from public.jass_games
          order by game_number asc`
       ),
-      pool.query<{
+      query<{
         game_id: string;
         user_id: string;
         points: number;

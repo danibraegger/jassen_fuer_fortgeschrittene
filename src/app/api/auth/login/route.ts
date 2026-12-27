@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getPool } from "@/lib/db";
+import { query } from "@/lib/db";
 import { createSession, verifyPassword } from "@/lib/auth";
 
 export async function POST(request: Request) {
@@ -19,8 +19,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const pool = getPool();
-    const { rows } = await pool.query<{
+    const { rows } = await query<{
       id: string;
       display_name: string;
       email: string;
@@ -33,7 +32,10 @@ export async function POST(request: Request) {
       [email]
     );
 
-    if (rows.length === 0 || !verifyPassword(password, rows[0].password_hash)) {
+    if (
+      rows.length === 0 ||
+      !(await verifyPassword(password, rows[0].password_hash))
+    ) {
       return NextResponse.json(
         { error: "E-Mail oder Passwort stimmt nicht." },
         { status: 401 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getPool } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getDashboardData } from "@/lib/appointments";
 
 export async function GET() {
@@ -43,45 +43,33 @@ export async function POST(request: Request) {
       );
     }
 
-    const pool = getPool();
-    const client = await pool.connect();
+    const { rows } = await query<{ id: string }>(
+      `insert into public.appointments
+         (title, starts_at, duration_minutes, location, notes, max_participants, created_by)
+       values ($1, $2, $3, $4, $5, 4, $6)
+       returning id`,
+      [
+        title.slice(0, 120),
+        startsAt.toISOString(),
+        Math.min(720, Math.max(30, durationMinutes)),
+        location.slice(0, 200),
+        notes.slice(0, 1000),
+        user.id,
+      ]
+    );
 
-    try {
-      await client.query("begin");
+    const appointmentId = rows[0].id;
 
-      const { rows } = await client.query<{ id: string }>(
-        `insert into public.appointments
-           (title, starts_at, duration_minutes, location, notes, max_participants, created_by)
-         values ($1, $2, $3, $4, $5, 4, $6)
-         returning id`,
-        [
-          title.slice(0, 120),
-          startsAt.toISOString(),
-          Math.min(720, Math.max(30, durationMinutes)),
-          location.slice(0, 200),
-          notes.slice(0, 1000),
-          user.id,
-        ]
+    if (autoAccept) {
+      await query(
+        `insert into public.appointment_responses (appointment_id, user_id, response)
+         values ($1, $2, 'accepted')
+         on conflict (appointment_id, user_id) do nothing`,
+        [appointmentId, user.id]
       );
-
-      const appointmentId = rows[0].id;
-
-      if (autoAccept) {
-        await client.query(
-          `insert into public.appointment_responses (appointment_id, user_id, response)
-           values ($1, $2, 'accepted')`,
-          [appointmentId, user.id]
-        );
-      }
-
-      await client.query("commit");
-      return NextResponse.json({ id: appointmentId }, { status: 201 });
-    } catch (err) {
-      await client.query("rollback");
-      throw err;
-    } finally {
-      client.release();
     }
+
+    return NextResponse.json({ id: appointmentId }, { status: 201 });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Termin konnte nicht erstellt werden.";

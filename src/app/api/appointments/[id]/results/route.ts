@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getPool } from "@/lib/db";
+import { query } from "@/lib/db";
 
 interface GameDraftInput {
   game_number: number;
@@ -27,37 +27,30 @@ export async function POST(
     );
   }
 
-  const pool = getPool();
-  const client = await pool.connect();
-
   try {
-    await client.query("begin");
-
-    const apptRes = await client.query<{ starts_at: Date; status: string }>(
-      `select starts_at, status from public.appointments where id = $1 for update`,
+    const apptRes = await query<{ starts_at: Date | string }>(
+      `select starts_at from public.appointments where id = $1 limit 1`,
       [id]
     );
 
     if (apptRes.rows.length === 0) {
-      await client.query("rollback");
       return NextResponse.json(
         { error: "Termin nicht gefunden." },
         { status: 404 }
       );
     }
 
-    const playedAt = apptRes.rows[0].starts_at.toISOString();
+    const rawStart = apptRes.rows[0].starts_at;
+    const playedAt =
+      rawStart instanceof Date ? rawStart.toISOString() : String(rawStart);
 
-    await client.query(
-      `delete from public.jass_games where appointment_id = $1`,
-      [id]
-    );
+    await query(`delete from public.jass_games where appointment_id = $1`, [id]);
 
     for (let i = 0; i < drafts.length; i++) {
       const draft = drafts[i];
       const gameNum = i + 1;
 
-      const gameRes = await client.query<{ id: string }>(
+      const gameRes = await query<{ id: string }>(
         `insert into public.jass_games (appointment_id, game_number, played_at, created_by)
          values ($1, $2, $3, $4)
          returning id`,
@@ -68,7 +61,7 @@ export async function POST(
 
       for (const s of draft.scores) {
         const pts = Math.max(0, Math.min(100000, Math.round(Number(s.points))));
-        await client.query(
+        await query(
           `insert into public.jass_scores (game_id, user_id, points)
            values ($1, $2, $3)`,
           [gameId, s.user_id, pts]
@@ -76,14 +69,12 @@ export async function POST(
       }
     }
 
-    await client.query("commit");
     return NextResponse.json({ ok: true, count: drafts.length }, { status: 200 });
   } catch (err) {
-    await client.query("rollback");
     const message =
-      err instanceof Error ? err.message : "Resultate konnten nicht gespeichert werden.";
+      err instanceof Error
+        ? err.message
+        : "Resultate konnten nicht gespeichert werden.";
     return NextResponse.json({ error: message }, { status: 500 });
-  } finally {
-    client.release();
   }
 }

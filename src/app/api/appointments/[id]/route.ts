@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getPool } from "@/lib/db";
+import { query } from "@/lib/db";
 
 export async function DELETE(
   _request: Request,
@@ -12,17 +12,20 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
-  const pool = getPool();
 
-  const { rowCount } = await pool.query(
+  const { rows } = await query<{ id: string }>(
     `delete from public.appointments
-     where id = $1 and created_by = $2 and status = 'open'`,
+     where id = $1 and created_by = $2 and status = 'open'
+     returning id`,
     [id, user.id]
   );
 
-  if (!rowCount) {
+  if (rows.length === 0) {
     return NextResponse.json(
-      { error: "Termin konnte nicht gelöscht werden (nicht gefunden oder bereits fixiert)." },
+      {
+        error:
+          "Termin konnte nicht gelöscht werden (nicht gefunden oder bereits fixiert).",
+      },
       { status: 404 }
     );
   }

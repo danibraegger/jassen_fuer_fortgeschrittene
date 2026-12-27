@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getPool } from "@/lib/db";
+import { query } from "@/lib/db";
 import { getAppointmentById } from "@/lib/appointments";
 import { sendCalendarInviteEmail } from "@/lib/email";
+import type { RespondResult } from "@/types/database";
 
 export async function POST(
   request: Request,
@@ -25,133 +26,25 @@ export async function POST(
     return NextResponse.json({ error: "Ungültige Antwort." }, { status: 400 });
   }
 
-  const pool = getPool();
-  const client = await pool.connect();
-
-  let justConfirmed = false;
-  let acceptedCount = 0;
-  let maxParticipants = 4;
-  let nextStatus: "open" | "confirmed" = "open";
+  let result: RespondResult;
 
   try {
-    await client.query("begin");
-
-    const apptRes = await client.query<{
-      id: string;
-      status: string;
-      max_participants: number;
-    }>(
-      `select id, status, max_participants
-       from public.appointments
-       where id = $1
-       for update`,
-      [id]
+    const { rows } = await query<{ res: RespondResult }>(
+      `select public.respond_to_appointment_neon($1::uuid, $2::uuid, $3::text) as res`,
+      [id, user.id, response]
     );
-
-    if (apptRes.rows.length === 0) {
-      await client.query("rollback");
-      return NextResponse.json(
-        { error: "Termin wurde nicht gefunden." },
-        { status: 404 }
-      );
-    }
-
-    const appt = apptRes.rows[0];
-    maxParticipants = appt.max_participants;
-
-    if (appt.status === "cancelled") {
-      await client.query("rollback");
-      return NextResponse.json(
-        { error: "Dieser Termin wurde abgesagt." },
-        { status: 400 }
-      );
-    }
-
-    if (appt.status === "confirmed") {
-      await client.query("rollback");
-      return NextResponse.json(
-        {
-          error:
-            "Dieser Termin ist bereits vollständig besetzt (4/4) und nicht mehr auswählbar.",
-        },
-        { status: 409 }
-      );
-    }
-
-    const existingRes = await client.query<{ response: string }>(
-      `select response
-       from public.appointment_responses
-       where appointment_id = $1 and user_id = $2`,
-      [id, user.id]
-    );
-    const existing = existingRes.rows[0]?.response ?? null;
-
-    if (response === "clear") {
-      await client.query(
-        `delete from public.appointment_responses
-         where appointment_id = $1 and user_id = $2`,
-        [id, user.id]
-      );
-    } else {
-      if (response === "accepted" && existing !== "accepted") {
-        const countRes = await client.query<{ count: string }>(
-          `select count(*)::text as count
-           from public.appointment_responses
-           where appointment_id = $1 and response = 'accepted'`,
-          [id]
-        );
-        const currentAccepted = Number(countRes.rows[0]?.count ?? 0);
-        if (currentAccepted >= maxParticipants) {
-          await client.query("rollback");
-          return NextResponse.json(
-            { error: `Dieser Termin ist bereits voll (${currentAccepted}/${maxParticipants}).` },
-            { status: 409 }
-          );
-        }
-      }
-
-      await client.query(
-        `insert into public.appointment_responses (appointment_id, user_id, response, responded_at)
-         values ($1, $2, $3, now())
-         on conflict (appointment_id, user_id) do update
-           set response = excluded.response,
-               responded_at = now()`,
-        [id, user.id, response]
-      );
-    }
-
-    const finalCountRes = await client.query<{ count: string }>(
-      `select count(*)::text as count
-       from public.appointment_responses
-       where appointment_id = $1 and response = 'accepted'`,
-      [id]
-    );
-    acceptedCount = Number(finalCountRes.rows[0]?.count ?? 0);
-
-    if (acceptedCount >= maxParticipants) {
-      await client.query(
-        `update public.appointments
-         set status = 'confirmed', confirmed_at = now()
-         where id = $1`,
-        [id]
-      );
-      justConfirmed = true;
-      nextStatus = "confirmed";
-    }
-
-    await client.query("commit");
+    result = rows[0].res;
   } catch (err) {
-    await client.query("rollback");
     const message =
-      err instanceof Error ? err.message : "Antwort konnte nicht gespeichert werden.";
-    return NextResponse.json({ error: message }, { status: 500 });
-  } finally {
-    client.release();
+      err instanceof Error
+        ? err.message
+        : "Antwort konnte nicht gespeichert werden.";
+    return NextResponse.json({ error: message }, { status: 409 });
   }
 
   let emailResult: { sent: boolean; message: string } | null = null;
 
-  if (justConfirmed) {
+  if (result.just_confirmed) {
     try {
       const fullAppt = await getAppointmentById(id);
       if (fullAppt) {
@@ -182,7 +75,7 @@ export async function POST(
         emailResult = { sent: res.sent, message: res.message };
 
         if (res.sent) {
-          await pool.query(
+          await query(
             `update public.appointments set invite_sent_at = now() where id = $1`,
             [id]
           );
@@ -201,11 +94,7 @@ export async function POST(
 
   return NextResponse.json(
     {
-      appointment_id: id,
-      status: nextStatus,
-      accepted_count: acceptedCount,
-      max_participants: maxParticipants,
-      just_confirmed: justConfirmed,
+      ...result,
       email: emailResult,
     },
     { status: 200 }

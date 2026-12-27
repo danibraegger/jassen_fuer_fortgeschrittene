@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getPool, isDatabaseConfigured } from "@/lib/db";
+import { isDatabaseConfigured, query } from "@/lib/db";
 import { getAppointmentById } from "@/lib/appointments";
 import { sendCalendarInviteEmail } from "@/lib/email";
 
@@ -66,8 +66,7 @@ export async function POST(
     });
 
     if (result.sent) {
-      const pool = getPool();
-      await pool.query(
+      await query(
         `update public.appointments set invite_sent_at = now() where id = $1`,
         [appointment.id]
       );

@@ -1,39 +1,95 @@
-import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { getPool } from "@/lib/db";
+import { query } from "@/lib/db";
 import type { Profile } from "@/types/database";
 
 const SESSION_COOKIE_NAME = "jass_session";
 const SESSION_TTL_DAYS = 30;
+const PBKDF2_ITERATIONS = 100_000;
 
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${derived}`;
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-export function verifyPassword(password: string, storedHash: string): boolean {
-  const [salt, keyHex] = storedHash.split(":");
-  if (!salt || !keyHex) return false;
-  const derived = crypto.scryptSync(password, salt, 64);
-  const storedKey = Buffer.from(keyHex, "hex");
-  if (derived.length !== storedKey.length) return false;
-  return crypto.timingSafeEqual(derived, storedKey);
+function hexToBytes(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
 }
 
-function hashSessionToken(token: string): string {
-  return crypto.createHash("sha256").update(token).digest("hex");
+function timingSafeEqualBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+async function derivePbkdf2(
+  password: string,
+  salt: Uint8Array
+): Promise<Uint8Array> {
+  const encoder = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+
+  const saltBuf = new Uint8Array(salt).buffer as ArrayBuffer;
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: saltBuf,
+      iterations: PBKDF2_ITERATIONS,
+      hash: "SHA-256",
+    },
+    keyMaterial,
+    256
+  );
+
+  return new Uint8Array(bits);
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const derived = await derivePbkdf2(password, salt);
+  return `pbkdf2:${bytesToHex(salt)}:${bytesToHex(derived)}`;
+}
+
+export async function verifyPassword(
+  password: string,
+  storedHash: string
+): Promise<boolean> {
+  const parts = storedHash.split(":");
+  if (parts.length !== 3 || parts[0] !== "pbkdf2") return false;
+  const salt = hexToBytes(parts[1]);
+  const expected = hexToBytes(parts[2]);
+  const derived = await derivePbkdf2(password, salt);
+  return timingSafeEqualBytes(derived, expected);
+}
+
+async function hashSessionToken(token: string): Promise<string> {
+  const data = new TextEncoder().encode(token);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return bytesToHex(new Uint8Array(digest));
 }
 
 export async function createSession(userId: string): Promise<void> {
-  const token = crypto.randomBytes(32).toString("hex");
-  const tokenHash = hashSessionToken(token);
+  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = bytesToHex(tokenBytes);
+  const tokenHash = await hashSessionToken(token);
   const expiresAt = new Date(
     Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000
   );
 
-  const pool = getPool();
-  await pool.query(
+  await query(
     `insert into public.sessions (token_hash, user_id, expires_at)
      values ($1, $2, $3)`,
     [tokenHash, userId, expiresAt.toISOString()]
@@ -54,9 +110,8 @@ export async function clearSession(): Promise<void> {
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
   if (token) {
-    const tokenHash = hashSessionToken(token);
-    const pool = getPool();
-    await pool.query(`delete from public.sessions where token_hash = $1`, [
+    const tokenHash = await hashSessionToken(token);
+    await query(`delete from public.sessions where token_hash = $1`, [
       tokenHash,
     ]);
   }
@@ -69,14 +124,13 @@ export async function getCurrentUser(): Promise<Profile | null> {
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
 
-  const tokenHash = hashSessionToken(token);
-  const pool = getPool();
+  const tokenHash = await hashSessionToken(token);
 
-  const { rows } = await pool.query<{
+  const { rows } = await query<{
     id: string;
     display_name: string;
     email: string;
-    created_at: Date;
+    created_at: Date | string;
   }>(
     `select u.id, u.display_name, u.email, u.created_at
      from public.sessions s
