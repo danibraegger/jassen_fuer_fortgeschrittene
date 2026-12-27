@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import type { Appointment, Profile } from "@/types/database";
+import { generateIcsContent } from "@/lib/calendar";
 import { JASS_SUITS } from "@/components/JassSuits";
 
 interface AppointmentCardProps {
@@ -131,7 +132,68 @@ export function AppointmentCard({
   ]
     .filter(Boolean)
     .join("\n");
-  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(whatsappText)}`;
+
+  async function handleShareWhatsApp() {
+    const icsContent = generateIcsContent(
+      {
+        id: appointment.id,
+        title: appointment.title,
+        startsAt: appointment.starts_at,
+        durationMinutes: appointment.duration_minutes,
+        location: appointment.location,
+        notes: appointment.notes,
+        attendees: accepted.map((r) => ({
+          name: r.profile?.display_name || "Spieler",
+          email: "",
+        })),
+      },
+      "PUBLISH"
+    );
+
+    const icsFile = new File([icsContent], "coiffeur-jass.ics", {
+      type: "text/calendar;charset=utf-8",
+    });
+
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    const icsUrl =
+      !isDemo && origin
+        ? `${origin}/api/appointments/${appointment.id}/ics`
+        : "";
+
+    const messageWithLink = icsUrl
+      ? `${whatsappText}\n\n📲 Direkt in Kalender laden:\n${icsUrl}`
+      : whatsappText;
+
+    // 1. Auf dem Handy (iOS/Android): Echte .ics-Datei direkt über Teilen-Menü in WhatsApp senden
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [icsFile] })
+    ) {
+      try {
+        await navigator.share({
+          title: appointment.title,
+          text: whatsappText,
+          files: [icsFile],
+        });
+        return;
+      } catch (err) {
+        // Benutzer hat Teilen-Dialog abgebrochen -> nichts weiter tun
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+      }
+    }
+
+    // 2. Auf dem Desktop: WhatsApp mit direktem 1-Klick-Kalender-Link öffnen
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(messageWithLink)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
 
   return (
     <article
@@ -392,15 +454,14 @@ export function AppointmentCard({
                     </span>
                   </div>
 
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-600/25 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-600/40"
+                  <button
+                    type="button"
+                    onClick={() => void handleShareWhatsApp()}
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-emerald-400/45 bg-emerald-600/25 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-600/40 cursor-pointer"
                   >
                     <MessageCircle className="h-3.5 w-3.5 shrink-0" />
                     Via WhatsApp teilen
-                  </a>
+                  </button>
 
                   {onOpenResults && (
                     <button

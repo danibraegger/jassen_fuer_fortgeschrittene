@@ -15,13 +15,11 @@ export async function GET(
     );
   }
 
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
-  }
-
   const { id } = await context.params;
-  const appointment = await getAppointmentById(id);
+  const [user, appointment] = await Promise.all([
+    getCurrentUser(),
+    getAppointmentById(id),
+  ]);
 
   if (!appointment) {
     return NextResponse.json(
@@ -30,11 +28,17 @@ export async function GET(
     );
   }
 
+  // Ohne Login nur für fixierte (4/4) Termine via unerratbarer UUID erlauben (für 1-Klick-Link in WhatsApp)
+  if (!user && appointment.status !== "confirmed") {
+    return NextResponse.json({ error: "Nicht angemeldet." }, { status: 401 });
+  }
+
   const acceptedAttendees = appointment.responses
     .filter((r) => r.response === "accepted")
     .map((r) => ({
       name: r.profile?.display_name || "Spieler",
-      email: r.profile?.email || "",
+      // Private E-Mail-Adressen nur für eingeloggte Mitglieder einbetten
+      email: user ? r.profile?.email || "" : "",
     }));
 
   const ics = generateIcsContent(
@@ -45,28 +49,24 @@ export async function GET(
       durationMinutes: appointment.duration_minutes,
       location: appointment.location,
       notes: appointment.notes,
-      organizer: appointment.creator
-        ? {
-            name: appointment.creator.display_name,
-            email: appointment.creator.email,
-          }
-        : undefined,
+      organizer:
+        user && appointment.creator
+          ? {
+              name: appointment.creator.display_name,
+              email: appointment.creator.email,
+            }
+          : undefined,
       attendees: acceptedAttendees,
-      appUrl: process.env.NEXT_PUBLIC_APP_URL,
     },
     "PUBLISH"
   );
-
-  const safeSlug = appointment.title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
 
   return new NextResponse(ics, {
     status: 200,
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${safeSlug || "coiffeur-termin"}.ics"`,
+      "Content-Disposition": `attachment; filename="coiffeur-jass.ics"`,
+      "Cache-Control": "no-store",
     },
   });
 }
