@@ -1,4 +1,3 @@
-import nodemailer from "nodemailer";
 import { generateIcsContent, type CalendarEventInput } from "@/lib/calendar";
 
 export interface EmailSendResult {
@@ -139,8 +138,9 @@ export async function sendCalendarInviteEmail(
     };
   }
 
-  // Variante B: SMTP via Nodemailer
+  // Variante B: SMTP via Nodemailer (lazy import für Cloudflare-Workers-Kompatibilität)
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+    const nodemailer = (await import("nodemailer")).default;
     const transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT || 587),
