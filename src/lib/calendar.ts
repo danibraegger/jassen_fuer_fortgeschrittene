@@ -95,7 +95,7 @@ export function generateIcsContent(
   for (const attendee of event.attendees) {
     if (!attendee.email) continue;
     lines.push(
-      `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE;CN=${escapeIcsText(
+      `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=${escapeIcsText(
         attendee.name
       )}:mailto:${attendee.email}`
     );

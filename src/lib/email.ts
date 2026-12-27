@@ -1,4 +1,9 @@
-import { generateIcsContent, type CalendarEventInput } from "@/lib/calendar";
+import {
+  buildGoogleCalendarUrl,
+  buildOutlookCalendarUrl,
+  generateIcsContent,
+  type CalendarEventInput,
+} from "@/lib/calendar";
 import { getEnv } from "@/lib/env";
 
 export interface EmailSendResult {
@@ -50,13 +55,22 @@ export async function sendCalendarInviteEmail(
     };
   }
 
-  const icsContent = generateIcsContent(event, "REQUEST");
-  const formattedDate = formatGermanDateTime(event.startsAt);
-  const participantList = event.attendees.map((a) => a.name).join(", ");
   const fromAddress =
     getEnv("EMAIL_FROM") ||
     getEnv("SMTP_USER") ||
     "Jassen für Fortgeschrittene <onboarding@resend.dev>";
+  const parsedFrom = parseSender(fromAddress);
+
+  // Für Gmail-Kalender-Erkennung muss ORGANIZER mit dem E-Mail-Absender übereinstimmen
+  const icsEvent: CalendarEventInput = {
+    ...event,
+    organizer: parsedFrom,
+  };
+  const icsContent = generateIcsContent(icsEvent, "REQUEST");
+  const googleCalUrl = buildGoogleCalendarUrl(icsEvent);
+  const outlookCalUrl = buildOutlookCalendarUrl(icsEvent);
+  const formattedDate = formatGermanDateTime(event.startsAt);
+  const participantList = event.attendees.map((a) => a.name).join(", ");
 
   const subject = `Termin bestätigt: ${event.title} (${formattedDate})`;
   const textBody = [
@@ -70,7 +84,8 @@ export async function sendCalendarInviteEmail(
     `Dabei: ${participantList}`,
     event.notes ? `Notiz: ${event.notes}` : null,
     ``,
-    `Im Anhang findet ihr die Kalendereinladung (.ics) zum direkten Übernehmen in euren Kalender.`,
+    `Im Anhang findet ihr die Kalendereinladung (invite.ics).`,
+    `Direkt in Google Kalender eintragen: ${googleCalUrl}`,
     ``,
     `Guet Jass!`,
   ]
@@ -109,8 +124,16 @@ export async function sendCalendarInviteEmail(
               : ""
           }
         </table>
-        <p style="font-size: 14px; color: #44403c; margin-bottom: 0;">
-          Die Kalendereinladung (<strong>coiffeur-termin.ics</strong>) hängt direkt an dieser E-Mail.
+        <div style="margin: 22px 0 18px;">
+          <a href="${escapeHtml(googleCalUrl)}" style="display: inline-block; background: #173c28; color: #fef7e4; text-decoration: none; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 14px; margin-right: 10px;">
+            + In Google Kalender eintragen
+          </a>
+          <a href="${escapeHtml(outlookCalUrl)}" style="display: inline-block; background: #f5ebd6; color: #231b12; text-decoration: none; padding: 12px 16px; border-radius: 10px; font-weight: 600; font-size: 13px; border: 1px solid #d5c39e;">
+            Outlook Kalender
+          </a>
+        </div>
+        <p style="font-size: 13px; color: #5c4c38; margin-bottom: 0;">
+          Zusätzlich hängt die Kalendereinladung (<strong>invite.ics</strong>) für Apple Kalender &amp; Co. direkt an dieser E-Mail.
         </p>
       </div>
     </div>
@@ -136,7 +159,7 @@ export async function sendCalendarInviteEmail(
         htmlContent: htmlBody,
         attachment: [
           {
-            name: "coiffeur-termin.ics",
+            name: "invite.ics",
             content: Buffer.from(icsContent, "utf-8").toString("base64"),
           },
         ],
@@ -172,7 +195,7 @@ export async function sendCalendarInviteEmail(
         html: htmlBody,
         attachments: [
           {
-            filename: "coiffeur-termin.ics",
+            filename: "invite.ics",
             content: Buffer.from(icsContent, "utf-8").toString("base64"),
             content_type: "text/calendar; method=REQUEST; charset=utf-8",
           },
