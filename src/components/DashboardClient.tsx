@@ -29,6 +29,7 @@ import {
 } from "@/components/ResultModal";
 import { LeaderboardView } from "@/components/LeaderboardView";
 import { PushNotificationButton } from "@/components/PushNotificationButton";
+import { PushPromptBanner } from "@/components/PushPromptBanner";
 
 interface DashboardClientProps {
   currentUser: Profile;
@@ -400,6 +401,8 @@ export function DashboardClient({
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+        <PushPromptBanner onNotify={showToast} />
+
         {/* Toast-Meldung */}
         {toast && (
           <div
