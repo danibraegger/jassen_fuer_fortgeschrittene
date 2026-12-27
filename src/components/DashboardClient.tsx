@@ -277,9 +277,6 @@ export function DashboardClient({
               <h1 className="font-jass text-base font-bold tracking-tight text-[#fef7e4] sm:text-xl">
                 Jassen für Fortgeschrittene
               </h1>
-              <p className="text-xs text-[#d6c49e]">
-                Coiffeur-Terminfindung · Zu viert
-              </p>
             </div>
           </div>
 
